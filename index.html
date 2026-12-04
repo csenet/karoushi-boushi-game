@@ -7,6 +7,7 @@ canvas{background:#f3ead8;image-rendering:pixelated;touch-action:none;margin-top
 p{margin:6px;font-size:13px;opacity:.85;text-align:center;line-height:1.5}
 </style></head><body>
 <canvas id="c" width="360" height="580"></canvas>
+<div style="margin-top:6px"><label style="font-size:14px;cursor:pointer"><input type="checkbox" id="dopa"> 🌈ドパガキモード（虹色・エフェクト増量。点滅は控えめやけど光に敏感な人は注意）</label></div>
 <div id="pad"><button id="bl">◀</button><button id="bd">ダッシュ</button><button id="br">▶</button></div>
 <p>PC：←→ / AD で移動、スペースでダッシュ　スマホ：下のボタンを押しっぱなしで移動<br>
 <span style='color:#7e7'>緑の丸＝取る</span>：🍙😴☕🛁 で回復＆スコア（連続で取るとコンボ）、🏖️有給で5秒無敵<br><span style='color:#fc4'>ギリギリで避けるとボーナス</span>　<span style='color:#f88'>赤いトゲ＝避ける</span>：📧📅🔥📞🙏（でも受けると経験値で成長、Lvが上がるとダメージ軽減）。金曜の定時まで生き延びたらクリア！</p>
@@ -18,13 +19,15 @@ const BAD=[["📧","メール",5],["📅","会議",8],["🔥","炎上案件",13]
 const GOOD=[["🍙","ごはん",-7,10],["😴","睡眠",-16,30],["☕","休憩",-5,8],["🛁","おふろ",-10,15]];
 const DAYS=["月曜","火曜","水曜","木曜","金曜"],DAYLEN=22;
 const EVENTS=[["締切ラッシュ！","#e44"],["突然の飲み会…","#c6a"],["上司が出張中！","#4a4"]];
-let st,keys={},touchDir=0,last=0;
+let st,keys={},touchDir=0,last=0,DOPA=false;
 function reset(){st={x:W/2,stress:15,t:0,score:0,combo:0,items:[],fx:[],spawn:0,over:false,clear:false,
  frame:0,inv:0,dash:0,dashCD:0,shake:0,event:null,eventT:0,nextEvent:12,best:+(localStorage.boidoBest2||0),day:0,stop:0,near:0,lv:1,exp:0,pt:[],flash:0,flashCol:'#fff',barFlash:0}}
 reset();
+document.getElementById('dopa')&&document.getElementById('dopa').addEventListener('change',e=>{DOPA=e.target.checked});
 function dashGo(){if(st.dashCD<=0&&!st.over){st.dash=.18;st.dashCD=1.5}}
 addEventListener('keydown',e=>{keys[e.key]=1;if(e.key===' '||e.key==='ArrowUp'||e.key==='w'){e.preventDefault();if(st.over)reset();else dashGo()}if(st.over&&e.key==='Enter')reset()});
 addEventListener('keyup',e=>keys[e.key]=0);
+addEventListener('keydown',e=>{if(e.key==='m'||e.key==='M'){DOPA=!DOPA;const cb=document.getElementById('dopa');if(cb)cb.checked=DOPA}});
 c.addEventListener('pointerdown',e=>{if(st.over){reset();return}const r=c.getBoundingClientRect();touchDir=(e.clientX-r.left)<r.width/2?-1:1});
 c.addEventListener('pointerup',()=>touchDir=0);c.addEventListener('pointercancel',()=>touchDir=0);
 const held={l:0,r:0};
@@ -34,14 +37,14 @@ function bind(id,down,up){const b=document.getElementById(id);if(!b)return;
  b.addEventListener('contextmenu',e=>e.preventDefault())}
 bind('bl',()=>held.l=1,()=>held.l=0);bind('br',()=>held.r=1,()=>held.r=0);bind('bd',dashGo);
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
-function pop(x,y,txt,col){st.fx.push({x,y,txt,col,t:1})}
+function pop(x,y,txt,col){if(DOPA)col='hsl('+((st.t*200+x)%360)+',90%,45%)';st.fx.push({x,y,txt,col,t:1,big:DOPA})}
 const SKILLS=["タイピング速くなった","会議で黙れるようになった","メールテンプレ作った","炎上に慣れた","断る力を覚えた","定時の重みを知った","自動化スクリプト書いた","悟りを開いた"];
 function needExp(lv){return 25+lv*15}
 function dmgMul(){return Math.max(.45,1-.08*(st.lv-1))}
 function gainExp(n){st.exp+=n;while(st.exp>=needExp(st.lv)){st.exp-=needExp(st.lv);st.lv++;st.stress=Math.max(0,st.stress-10);st.score+=100;
  pop(W/2,190,"Lv"+st.lv+"！ "+SKILLS[(st.lv-2)%SKILLS.length],"#a6f");pop(W/2,212,"ダメージ"+Math.round((1-dmgMul())*100)+"%軽減・足も速く","#a6f");
  burst(st.x,GROUND-50,"#c8f",36,1);st.flash=.8;st.flashCol="#c8f";st.lvT=1.5}}
-function burst(x,y,col,n,good){for(let i=0;i<n;i++){const a=Math.random()*7,v=60+Math.random()*160;st.pt.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-(good?80:0),t:.7,col,good})}}
+function burst(x,y,col,n,good){if(DOPA){n*=3}for(let i=0;i<n;i++){if(DOPA)col='hsl('+(Math.random()*360|0)+',95%,60%)';const a=Math.random()*7,v=60+Math.random()*160;st.pt.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-(good?80:0),t:.7,col,good})}}
 function spawn(forceBad){const lvl=1+st.t/35;
  let good=!forceBad&&Math.random()<Math.max(.2,.38-st.t/350);
  if(st.event&&st.event[0]==="上司が出張中！")good=Math.random()<.65;
@@ -65,7 +68,7 @@ function step(dt){if(st.stop>0){st.stop-=dt;return}
  const rush=st.event&&st.event[0]==="締切ラッシュ！";
  st.spawn-=dt;if(st.spawn<=0){spawn(rush&&Math.random()<.8);st.spawn=Math.max(.28,(rush?.4:.9)-st.t/160)}
  st.stress+=dt*(st.event&&st.event[0]==="突然の飲み会…"?2.6:0.9+0.2*Math.min(4,st.day)+(st.clear?(st.t-DAYLEN*5)/25:0))*(st.inv>0?0:1);
- st.score+=dt*5;
+ st.score+=dt*5*(DOPA?1.5:1);
  for(const it of st.items){it.y+=it.v*dt;it.ph+=dt*2.5;if(it.wob){if(it.ox===undefined)it.ox=Math.max(40,Math.min(W-40,it.x));const k=it.y<H*.5?1:Math.max(0,1-(it.y-H*.5)/(H*.15));it.amp=(it.amp===undefined?1:Math.min(it.amp,k));it.x=it.ox+Math.sin(it.ph)*25*it.amp}
   if(!it.hit&&it.y>GROUND-FH*SC+10&&it.y<GROUND&&Math.abs(it.x-st.x)<(it.d<0||it.k?36:24)){it.hit=1;
    if(it.k==="inv"){st.inv=5;st.score+=it.p;pop(it.x,it.y,"有給！無敵","#06c");burst(st.x,GROUND-50,"#4af",30,1);st.flash=1;st.flashCol="#6af"}
@@ -77,6 +80,9 @@ function step(dt){if(st.stop>0){st.stop-=dt;return}
  if(st.stress>=100){st.stress=100;st.over=true;if(st.score>st.best){st.best=st.score;localStorage.boidoBest2=st.score}}}
 function draw(){g.save();if(st.shake>0)g.translate((Math.random()-.5)*10,(Math.random()-.5)*10);
  const evc=st.event?st.event[1]:null;g.fillStyle=evc?evc+"22":"#0000";g.clearRect(-10,-10,W+20,H+20);if(evc){g.fillRect(0,0,W,H)}
+ if(DOPA){for(let i=0;i<8;i++){g.fillStyle='hsla('+((st.t*90+i*45)%360)+',90%,70%,.35)';g.fillRect(0,i*H/8,W,H/8+1)}
+  if(!st.over&&Math.random()<.5)st.pt.push({x:Math.random()*W,y:Math.random()*H*.7,vx:0,vy:-20,t:.6,col:'#fff',good:1});
+  if(st.moving&&!st.over)st.pt.push({x:st.x+(Math.random()-.5)*30,y:GROUND-40+(Math.random()-.5)*50,vx:-(st.face||1)*60,vy:-30,t:.5,col:'hsl('+(st.t*400%360)+',95%,60%)',good:0})}
  // office window bg
  g.fillStyle="#e7dcc6";for(let i=0;i<4;i++)g.fillRect(20+i*85,70,60,90);
  g.fillStyle="#d8c3a0";g.fillRect(0,GROUND,W,H-GROUND);
@@ -90,6 +96,7 @@ function draw(){g.save();if(st.shake>0)g.translate((Math.random()-.5)*10,(Math.r
   g.font="bold 11px system-ui";g.fillStyle=good?"#2a6":"#d33";g.fillText(good?"取って！":"避けて！(経験値)",it.x,cy-24);g.font="26px serif"}
  st.frame+=st.moving?.18:.03;const f=st.over?7:(st.moving?2+((st.frame|0)%4):((st.frame|0)%2));
  const px=st.x-FW*SC/2,py=GROUND-FH*SC;
+ if(DOPA&&!st.over){for(let r=3;r>0;r--){g.fillStyle='hsla('+((st.t*300+r*60)%360)+',95%,60%,.25)';g.beginPath();g.arc(st.x,py+FH,36+r*10,0,7);g.fill()}}
  if(st.inv>0){g.fillStyle="rgba(80,160,255,"+(.3+.2*Math.sin(st.t*20))+")";g.beginPath();g.arc(st.x,py+FH,50,0,7);g.fill()}
  if(st.dash>0){g.globalAlpha=.3;g.drawImage(SPR,f*FW,0,FW,FH,px-(st.face||1)*24,py,FW*SC,FH*SC);g.globalAlpha=1}
  if(SPR.complete){g.save();if(st.face<0){g.translate(st.x*2,0);g.scale(-1,1)}g.drawImage(SPR,f*FW,0,FW,FH,px,py,FW*SC,FH*SC);g.restore()}
@@ -105,12 +112,12 @@ function draw(){g.save();if(st.shake>0)g.translate((Math.random()-.5)*10,(Math.r
  g.fillText((st.clear?"残業(エンドレス)":DAYS[Math.min(4,st.day)])+"  スコア "+(st.score|0),16,48);
  g.textAlign="right";g.fillText("ベスト "+(st.best|0),W-16,48);
  g.fillStyle="#0002";g.fillRect(12,54,140,8);g.fillStyle="#a6f";g.fillRect(12,54,140*Math.min(1,st.exp/needExp(st.lv)),8);g.fillStyle="#62a";g.textAlign="left";g.font="bold 12px system-ui";g.fillText("Lv"+st.lv+" 社会人力（ダメージ-"+Math.round((1-dmgMul())*100)+"%）",12,76);g.font="bold 13px system-ui";
- g.textAlign="right";if(st.combo>=3){g.fillText(st.combo+" コンボ",W-16,66)}
+ g.textAlign="right";if(st.combo>=3){if(DOPA){g.save();g.textAlign="center";g.font="bold "+(28+Math.min(30,st.combo*2))+"px system-ui";g.fillStyle="hsl("+(st.t*300%360)+",95%,50%)";g.fillText(st.combo+" COMBO!!",W/2,250);g.restore();g.font="bold 13px system-ui"}else g.fillText(st.combo+" コンボ",W-16,66)}
  g.fillStyle=st.dashCD>0?"#999":"#26a";g.fillText(st.dashCD>0?"ダッシュ "+st.dashCD.toFixed(1):"ダッシュOK",W-16,84);
  if(st.event){g.textAlign="center";g.fillStyle=st.event[1];g.font="bold 15px system-ui";g.fillText(st.event[0]+" "+st.eventT.toFixed(0),W/2,104)}
  for(const q of st.pt){g.globalAlpha=Math.min(1,q.t*2);g.fillStyle=q.col;if(q.good){g.font="14px serif";g.fillText("✨",q.x,q.y)}else{g.fillRect(q.x-3,q.y-3,6,6)}g.globalAlpha=1}
- if(st.flash>0){g.globalAlpha=st.flash*.35;g.fillStyle=st.flashCol;g.fillRect(0,0,W,H);g.globalAlpha=1}
- for(const fx of st.fx){g.globalAlpha=Math.min(1,fx.t*2);g.fillStyle=fx.col;g.font="bold 15px system-ui";g.textAlign="center";g.fillText(fx.txt,fx.x,fx.y);g.globalAlpha=1}
+ if(st.flash>0){g.globalAlpha=st.flash*(DOPA?.2:.35);g.fillStyle=st.flashCol;g.fillRect(0,0,W,H);g.globalAlpha=1}
+ for(const fx of st.fx){g.globalAlpha=Math.min(1,fx.t*2);g.fillStyle=fx.col;g.font=fx.big?"bold "+(18+8*fx.t|0)+"px system-ui":"bold 15px system-ui";g.textAlign="center";g.fillText(fx.txt,fx.x,fx.y);g.globalAlpha=1}
  if(st.over){g.fillStyle="#000b";g.fillRect(0,0,W,H);g.fillStyle="#fff";g.textAlign="center";
   g.font="bold 24px system-ui";g.fillText(st.clear?"定時退社はできたけど…":"ぼいど、倒れる…",W/2,H/2-50);
   g.font="16px system-ui";g.fillText("スコア "+(st.score|0)+"（ベスト "+(st.best|0)+"）",W/2,H/2-18);
