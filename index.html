@@ -15,7 +15,7 @@ const SPR=new Image();SPR.src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQA
 const c=document.getElementById('c'),g=c.getContext('2d');g.imageSmoothingEnabled=false;
 const W=c.width,H=c.height,FW=32,FH=43,SC=2,GROUND=H-30;
 const BAD=[["📧","メール",5],["📅","会議",8],["🔥","炎上案件",13],["📞","電話",5],["🙏","無茶振り",10]];
-const GOOD=[["🍙","ごはん",-10,10],["😴","睡眠",-25,30],["☕","休憩",-8,8],["🛁","おふろ",-15,15]];
+const GOOD=[["🍙","ごはん",-7,10],["😴","睡眠",-16,30],["☕","休憩",-5,8],["🛁","おふろ",-10,15]];
 const DAYS=["月曜","火曜","水曜","木曜","金曜"],DAYLEN=22;
 const EVENTS=[["締切ラッシュ！","#e44"],["突然の飲み会…","#c6a"],["上司が出張中！","#4a4"]];
 let st,keys={},touchDir=0,last=0;
@@ -43,10 +43,10 @@ function gainExp(n){st.exp+=n;while(st.exp>=needExp(st.lv)){st.exp-=needExp(st.l
  burst(st.x,GROUND-50,"#c8f",36,1);st.flash=.8;st.flashCol="#c8f";st.lvT=1.5}}
 function burst(x,y,col,n,good){for(let i=0;i<n;i++){const a=Math.random()*7,v=60+Math.random()*160;st.pt.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-(good?80:0),t:.7,col,good})}}
 function spawn(forceBad){const lvl=1+st.t/35;
- let good=!forceBad&&Math.random()<Math.max(.3,.45-st.t/500);
+ let good=!forceBad&&Math.random()<Math.max(.2,.38-st.t/350);
  if(st.event&&st.event[0]==="上司が出張中！")good=Math.random()<.65;
  let a;
- if(!forceBad&&Math.random()<.04){a=["🏖️","有給休暇",-5,50,"inv"]}
+ if(!forceBad&&Math.random()<.03){a=["🏖️","有給休暇",-5,50,"inv"]}
  else a=good?GOOD[Math.random()*GOOD.length|0]:BAD[Math.random()*BAD.length|0];
  const wob=a[1]==="炎上案件"?1:0;
  st.items.push({x:20+Math.random()*(W-40),bx:0,y:-20,v:(60+Math.random()*50)*Math.min(2.0,lvl*.55+.45),e:a[0],n:a[1],d:a[2],p:a[3]||0,k:a[4],wob,ph:Math.random()*6})}
@@ -63,15 +63,15 @@ function step(dt){
  st.nextEvent-=dt;if(st.nextEvent<=0&&!st.event){st.event=EVENTS[Math.random()*EVENTS.length|0];st.eventT=6;st.nextEvent=14+Math.random()*8;pop(W/2,120,st.event[0],st.event[1])}
  if(st.event){st.eventT-=dt;if(st.eventT<=0)st.event=null}
  const rush=st.event&&st.event[0]==="締切ラッシュ！";
- st.spawn-=dt;if(st.spawn<=0){spawn(rush&&Math.random()<.8);st.spawn=Math.max(.32,(rush?.45:.95)-st.t/180)}
- st.stress+=dt*(st.event&&st.event[0]==="突然の飲み会…"?1.8:0.5)*(st.inv>0?0:1);
+ st.spawn-=dt;if(st.spawn<=0){spawn(rush&&Math.random()<.8);st.spawn=Math.max(.28,(rush?.4:.9)-st.t/160)}
+ st.stress+=dt*(st.event&&st.event[0]==="突然の飲み会…"?2.6:0.9+0.2*Math.min(4,st.day)+(st.clear?(st.t-DAYLEN*5)/25:0))*(st.inv>0?0:1);
  st.score+=dt*5;
  for(const it of st.items){it.y+=it.v*dt;it.ph+=dt*2.5;if(it.wob){if(it.ox===undefined)it.ox=Math.max(40,Math.min(W-40,it.x));const k=it.y<H*.5?1:Math.max(0,1-(it.y-H*.5)/(H*.15));it.amp=(it.amp===undefined?1:Math.min(it.amp,k));it.x=it.ox+Math.sin(it.ph)*25*it.amp}
   if(!it.hit&&it.y>GROUND-FH*SC+10&&it.y<GROUND&&Math.abs(it.x-st.x)<(it.d<0||it.k?36:24)){it.hit=1;
    if(it.k==="inv"){st.inv=5;st.score+=it.p;pop(it.x,it.y,"有給！無敵","#06c");burst(st.x,GROUND-50,"#4af",30,1);st.flash=1;st.flashCol="#6af"}
-   else if(it.d<0){st.combo++;const mul=1+Math.floor(st.combo/5);st.stress=Math.max(0,st.stress+it.d);st.score+=it.p*mul;pop(it.x,it.y,it.n+" 回復"+it.d+"  +"+it.p*mul+(mul>1?" x"+mul:""),"#2a6");burst(st.x,GROUND-50,"#4c6",18,1);st.flash=.6;st.flashCol="#5e5";st.barFlash=1;st.heal=.5}
+   else if(it.d<0){st.combo++;const mul=1+Math.floor(st.combo/5);const heal=Math.round(it.d*(1-.08*Math.min(4,st.day)));st.stress=Math.max(0,st.stress+heal);st.score+=it.p*mul;pop(it.x,it.y,it.n+" 回復"+heal+"  +"+it.p*mul+(mul>1?" x"+mul:""),"#2a6");burst(st.x,GROUND-50,"#4c6",18,1);st.flash=.6;st.flashCol="#5e5";st.barFlash=1;st.heal=.5}
    else if(st.inv>0){st.score+=20;pop(it.x,it.y,"はじいた！","#06c");burst(it.x,it.y,"#4af",12,0)}
-   else{st.combo=0;const dmg=Math.round(it.d*dmgMul());st.stress+=dmg;st.score+=it.d*5;gainExp(it.d);st.shake=.3;pop(it.x,it.y,"ダメージ！ "+it.n+" ストレス+"+dmg+"  経験値+"+it.d,"#d33");burst(st.x,GROUND-50,"#e33",22,0);st.flash=1;st.flashCol="#f44";if(navigator.vibrate)navigator.vibrate(60);st.barFlash=1;st.hurt=.5}}}
+   else{st.combo=0;const dmg=Math.round(it.d*dmgMul()*(1+.15*Math.min(4,st.day)+(st.clear?.3+(st.t-DAYLEN*5)/40:0)));st.stress+=dmg;st.score+=it.d*5;gainExp(it.d);st.shake=.3;pop(it.x,it.y,"ダメージ！ "+it.n+" ストレス+"+dmg+"  経験値+"+it.d,"#d33");burst(st.x,GROUND-50,"#e33",22,0);st.flash=1;st.flashCol="#f44";if(navigator.vibrate)navigator.vibrate(60);st.barFlash=1;st.hurt=.5}}}
  st.items=st.items.filter(i=>!i.hit&&i.y<H+30);
  if(st.stress>=100){st.stress=100;st.over=true;if(st.score>st.best){st.best=st.score;localStorage.boidoBest2=st.score}}}
 function draw(){g.save();if(st.shake>0)g.translate((Math.random()-.5)*10,(Math.random()-.5)*10);
