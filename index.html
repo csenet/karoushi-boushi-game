@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ぼいど過労死防止ゲーム</title>
+<style>
+body{margin:0;background:#1d1b26;color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center}
+canvas{background:#f3ead8;image-rendering:pixelated;max-width:100vw;touch-action:none;margin-top:8px;border-radius:8px}
+p{margin:6px;font-size:14px;opacity:.85;text-align:center}
+</style></head><body>
+<canvas id="c" width="360" height="560"></canvas>
+<p>← → / A D キー、または画面の左右タップで移動<br>🍙😴☕ を取って元気回復、📧📅🔥 を避けよう。ストレス100で倒れる！</p>
+<script>
+const SPR=new Image();SPR.src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAArCAYAAACXblYnAAAEKElEQVR4nO2dvW4TQRRGrxHkDShAlpBWAjmSK6jjLgoCihTueIIoERRxQ4oUKUKToIBATkFLl4ICEMidU0MVKRFIlogiKHgDKEw1sPbOzs7szJ27Xn9HSuHd8Z7v7s/12FknRACAuaXhMrjZTMY24y4uRk7bnRWk64cf/tB+q4G2Yp8gIXNIeblywA8/l79wQFm5SwiuDJLuUBngh5/Tf4lTHmIbPs+XdIfYBvzwc/uNDUAa6QMAQN1xagCjQd/pcd2Qrh9++EP7je8P1Ktn2cKS5TUiKv8+aPrVezTo/9umzWOFr1+6fvjh5/IXNgDfrpYsr1V6BxT5peuHH35OvzHY79NP4xfvv2WWP7p/M7PMNG5hcaWyO8CEdP3ww8/tv2wTZHNznW5cv0rff/yi/f1XWplunC+jQd9YWJq8caNBnxYWV7xySNUPP/zc/krPAJTftrDpcbPQgeGHX9Jf2ACIiP58+UlERFduXzMGVkyPr/IOKPITydYPP/yc/sJgKoRi++Fj4/idN88nHpctPu2WOgDpDIqY9cMPP7ffuQGoEE8/n04se3JnMSO3CeDqlz4AKoNU/fDDH9JvFS4vRBqO4k3uWAfAlCENlxt++Dn9TgF1QXSEKtzkjXkATDl0hPbCDz+X3+vDCR9xSG9VcnB74ef3q22btlUnv9UTTs5GE8Ldnd3MmK3trcyydiuJ2gm5TkDp+uGP458+r9T5VGd/4YBpuS6ETu4axCVDzBNQun744/l1F2Dd/doVeVJdiCK5TYgyfs4TcBbqh5/Hr9ztVpJ78dXJ7/X3AM7Pz63H2h5UW1ThNjsgtFshWT/8vH6b8XXwW30XgIhoeDyceNxZ6mTGdFe7dPT2yDqUDpcd5boDfKaiseqHX9af98pbV7/TDKCz1NGKQ5J3kQ6PhxM/OrqrXdZsMeqHX96fdw7W0W89AyDKdqHYqOKlckjXD388v7oI06/GdfRbN4CynSc9pQk9DY+JdP3ww8/hd5oBFMH1/o9I/gDYwFk//PBz+Cv9V4FdkT4AAMwa2hnArfH/79Z/bWS/e+9Ku5U0bG/j5fC7Urf64Xfzh6bK/qBvAaqK9AEAoKpoG0D6nvpQN3C43KfP4XehjvXDH+eLSrPm95oBHL4+9Hl6VDgOgHT98MPvi9VFsbf3UtuFe72Nhs16H07ORuOP7z5o1919cI+IiEzrfT71d62Laz9I7n+bHFLeGPXbblsiQxE27sr/FsB0AbdbSaNoPU8qAOTp9TYavg2m8g0AAMAHGgAAcwwaAABzDBoAAHPMXNwIBEAZms1kfHDwLLN8+p/N2o6rImgAM84sn3w21L0+adAAAMjBtslINKP0r/96vY1G2XsFCoM3m4l2w6roovW+SPldt1uVHFzk5ZimKrnqMkOwra/sfsCHgADMMX8BX60rplbPqYAAAAAASUVORK5CYII=";
+const c=document.getElementById('c'),g=c.getContext('2d');g.imageSmoothingEnabled=false;
+const W=c.width,H=c.height,FW=32,FH=43,SC=2;
+const BAD=[["📧","メール",8],["📅","会議",12],["🔥","炎上案件",18],["📞","電話",8],["🙏","無茶振り",15]];
+const GOOD=[["🍙","ごはん",-10],["😴","睡眠",-25],["☕","休憩",-8],["🛁","おふろ",-15]];
+let st,keys={},touchDir=0,last=0;
+function reset(){st={x:W/2,stress:20,t:0,items:[],spawn:0,over:false,msg:"",msgT:0,frame:0,best:+(localStorage.boidoBest||0)}}
+reset();
+addEventListener('keydown',e=>{keys[e.key]=1;if(st.over&&(e.key===' '||e.key==='Enter'))reset()});
+addEventListener('keyup',e=>keys[e.key]=0);
+c.addEventListener('pointerdown',e=>{if(st.over){reset();return}const r=c.getBoundingClientRect();touchDir=(e.clientX-r.left)<r.width/2?-1:1});
+addEventListener('pointerup',()=>touchDir=0);
+function spawn(){const lvl=1+st.t/20;const good=Math.random()<Math.max(.18,.38-st.t/300);
+ const a=good?GOOD[Math.random()*GOOD.length|0]:BAD[Math.random()*BAD.length|0];
+ st.items.push({x:20+Math.random()*(W-40),y:-20,v:(70+Math.random()*60)*Math.min(2.5,lvl*.7+.3),e:a[0],n:a[1],d:a[2]})}
+function step(dt){if(st.over)return;st.t+=dt;
+ let dir=(keys.ArrowLeft||keys.a?-1:0)+(keys.ArrowRight||keys.d?1:0)+touchDir;
+ st.x=Math.max(30,Math.min(W-30,st.x+dir*240*dt));st.moving=dir!==0;
+ st.spawn-=dt;if(st.spawn<=0){spawn();st.spawn=Math.max(.25,.9-st.t/90)}
+ st.stress+=dt*1.2; // 何もせんでもじわじわ溜まる
+ for(const it of st.items){it.y+=it.v*dt;
+  if(!it.hit&&it.y>H-110&&it.y<H-20&&Math.abs(it.x-st.x)<34){it.hit=1;st.stress=Math.max(0,st.stress+it.d);st.msg=(it.d>0?"うわっ ":"ほっ ")+it.n+(it.d>0?" +":" ")+it.d;st.msgT=1.2}}
+ st.items=st.items.filter(i=>!i.hit&&i.y<H+30);
+ st.msgT-=dt;
+ if(st.stress>=100){st.over=true;if(st.t>st.best){st.best=st.t;localStorage.boidoBest=st.t}}}
+function draw(){g.clearRect(0,0,W,H);
+ g.fillStyle="#d8c3a0";g.fillRect(0,H-26,W,26);
+ g.font="26px serif";g.textAlign="center";for(const it of st.items)g.fillText(it.e,it.x,it.y);
+ st.frame+=st.moving?.15:.03;const f=st.over?6:(st.moving?2+((st.frame|0)%4):((st.frame|0)%2));
+ if(SPR.complete)g.drawImage(SPR,f*FW,0,FW,FH,st.x-FW*SC/2,H-26-FH*SC,FW*SC,FH*SC);
+ // stress bar
+ g.fillStyle="#0003";g.fillRect(12,12,W-24,18);
+ const s=st.stress/100;g.fillStyle=s<.5?"#5c5":s<.8?"#eb3":"#e44";g.fillRect(12,12,(W-24)*Math.min(1,s),18);
+ g.fillStyle="#222";g.font="bold 13px system-ui";g.textAlign="left";g.fillText("ストレス "+(st.stress|0),16,26);
+ g.textAlign="right";g.fillText("生存 "+st.t.toFixed(1)+"秒  ベスト "+st.best.toFixed(1),W-16,48);
+ if(st.msgT>0){g.textAlign="center";g.font="bold 16px system-ui";g.fillStyle="#333";g.fillText(st.msg,W/2,90)}
+ if(st.over){g.fillStyle="#000a";g.fillRect(0,0,W,H);g.fillStyle="#fff";g.textAlign="center";
+  g.font="bold 24px system-ui";g.fillText("ぼいど、倒れる…",W/2,H/2-30);
+  g.font="16px system-ui";g.fillText(st.t.toFixed(1)+"秒もった",W/2,H/2);
+  g.fillText("みんな無茶振りはやめような",W/2,H/2+26);g.fillText("タップ / スペースでもう一回",W/2,H/2+60)}}
+function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;step(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
